@@ -12,3 +12,9 @@ def get_health_data(limit: int = 10):
     Retourne les derniers enregistrements de santé
     """
     return get_latest_records(limit)
+
+
+# 🔹 Ajout pour lancer automatiquement le serveur Uvicorn
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)

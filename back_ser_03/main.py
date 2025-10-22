@@ -1,38 +1,44 @@
-# visual_service.py
 import asyncio
 from fastapi import FastAPI, WebSocket
 import paho.mqtt.client as mqtt
 import threading
 import json
+from paho.mqtt.client import CallbackAPIVersion
+import atexit
 
 app = FastAPI(title="Visualization Service")
 
 def binary_classifier(x: float, threshold: float = 0.5) -> int:
-    """
-    Classifie un nombre réel en 0 ou 1 selon un seuil.
-    x >= threshold -> 1
-    x < threshold  -> 0
-    """
     return 1 if x >= threshold else 0
-latest_data = {"1": 0, "2":0 }
+
+latest_data = {"1": 0, "2": 0}
+
+# MQTT global client
+mqtt_client = mqtt.Client(client_id="visual_service", callback_api_version=CallbackAPIVersion.VERSION2)
+mqtt_client.connect("localhost", 1883)
+mqtt_client.loop_start()
+
+def cleanup():
+    mqtt_client.loop_stop()
+    mqtt_client.disconnect()
+
+atexit.register(cleanup)
 
 def on_message(client, userdata, msg):
     global latest_data
     data = json.loads(msg.payload.decode())
     
+    # Récupère la valeur "health" uniquement
+    health_value = data.get("health", 0)
     
-    latest_data["1"]= data
-    b=data+0.19
-    a= binary_classifier(b)
-    latest_data["2"]= a
+    latest_data["1"] = health_value
+    b = health_value + 0.19
+    latest_data["2"] = binary_classifier(b)
     print("Visual:", latest_data)
 
 def start_mqtt():
-    client = mqtt.Client("visual_service")
-    client.connect("localhost", 1883)
-    client.subscribe("health/score")
-    client.on_message = on_message
-    client.loop_start()
+    mqtt_client.subscribe("health/score")
+    mqtt_client.on_message = on_message
 
 @app.on_event("startup")
 def startup_event():
@@ -49,3 +55,7 @@ async def websocket_endpoint(websocket: WebSocket):
         if latest_data:
             await websocket.send_json(latest_data)
         await asyncio.sleep(2)
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8005)

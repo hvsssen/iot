@@ -1,14 +1,9 @@
 import time
 import json
 import random
-import paho.mqtt.client as mqtt
+import requests
 
-BROKER = "localhost"
-PORT = 1883
-TOPIC = "health/watch1/metrics"
-
-client = mqtt.Client("watch_simulator")
-client.connect(BROKER, PORT, 60)
+API_GATEWAY_URL = "http://localhost:8001/forward"  # API Gateway endpoint
 
 while True:
     data = {
@@ -17,6 +12,6 @@ while True:
         "spo2": random.randint(90, 100),
         "temperature": round(random.uniform(36.0, 38.0), 1)
     }
-    client.publish(TOPIC, json.dumps(data))
-    print(f"Published: {data}")
+    response = requests.post(API_GATEWAY_URL, json=data)
+    print(f"Sent to API Gateway: {data}, response: {response.json()}")
     time.sleep(3)
